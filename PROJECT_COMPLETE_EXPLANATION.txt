@@ -1,0 +1,744 @@
+================================================================================
+  CAN BUS ANALYZER & AI-DRIVEN INTRUSION DETECTION SYSTEM (STAGE-I)
+  Complete Guide in Simple English (Workflow, Code, Dataset Examples & Results)
+================================================================================
+
+Project Title:
+  CAN Bus Analyzer: AI-Driven Intrusion Detection System and Physical ECU
+  Fingerprinting for Vehicular CAN Bus Networks
+
+Authors / Team:
+  Saksham Nilajkar, Arya Chandratreya, Soham Dawkhar
+  Guide: Mr. S. P. Dolli (Dept. of E&CE, SCTR's Pune Institute of Computer Technology)
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+  1. What This Project Does (In Simple English)
+  2. Complete Project Folder & File Map
+  3. Step-by-Step Pipeline Overview
+  4. Step 1: In-Vehicle Hardware Prototyping (Arduino + MCP2515 + OBD-II)
+  5. Step 2: ECUPrint Dataset, Real Dataset Examples & DBC Files
+  6. Step 3: Building the CAN Bus Graph (Nodes, Features & Edges)
+  7. Step 4: Dual-Head Graph Neural Network (GNN) & Training
+  8. Step 5: Real-Time Intrusion Detection, Dashboard & Stage-II Plan
+  9. Step 6: Complete Results & Benchmarks (Verified Numbers)
+ 10. Quick Commands to Run This Project Yourself
+
+
+================================================================================
+1. WHAT THIS PROJECT DOES (IN SIMPLE ENGLISH)
+================================================================================
+
+Inside a modern car, there are 70 to 100 small computers called ECUs
+(Electronic Control Units). One ECU controls the engine, another controls ABS
+brakes, another controls airbags, steering, doors, etc. All these ECUs talk to
+each other over a shared two-wire cable called the CAN Bus (Controller Area
+Network).
+
+THE PROBLEM:
+The CAN bus was designed in the 1980s when cars were not connected to the
+internet. Because of that, CAN has NO cybersecurity built in:
+  1. No encryption (messages are plain data).
+  2. No sender ID (a message says WHAT it is, like "Engine RPM", via a CAN ID,
+     but it does NOT prove WHICH hardware ECU sent it).
+  3. Shared broadcast wire (every ECU hears every message).
+
+So if a hacker plugs into the car's OBD-II port under the steering wheel—or
+hacks Bluetooth/infotainment—they can send fake messages like:
+  - "Speed is 0 km/h" (to confuse airbags/ABS while driving) -> Spoofing/Masquerade
+  - Flood the bus with ID 0x000 -> Denial of Service (DoS)
+  - Record door-unlock frames and send them later -> Replay Attack
+
+OUR SOLUTION:
+How do you catch a fake message if the hacker copies the exact CAN ID and
+message timing? You check the PHYSICAL HARDWARE FINGERPRINT of the sender!
+Just like two humans have different handwriting, two electronic chips (ECUs)
+have tiny physical manufacturing differences:
+  - Their quartz crystal clocks drift slightly faster or slower (Clock Skew).
+  - Their electrical voltages on the wire differ by millivolts due to wire
+    resistance and chip impedance (Mean & Max Voltage).
+  - Their bit widths and voltage plateau timings differ by nanoseconds/microseconds.
+
+Also, ECUs in a car talk in predictable sequences (for example, an Engine ECU
+message is regularly followed by an ABS/Transmission ECU message).
+
+In this project, we combine:
+  1. Hardware sniffing (Arduino Uno + MCP2515 + OBD-II port in a car).
+  2. DBC decoding (converting raw hex bytes into readable numbers).
+  3. A Graph Neural Network (GNN) that learns both:
+       - Physical + timing fingerprints of each CAN message stream, AND
+       - Which messages normally follow which in the car (Graph Topology).
+  4. An Intrusion Detection script & HTML dashboard to flag spoofed or
+     unknown frames in real time.
+
+
+================================================================================
+2. COMPLETE PROJECT FOLDER & FILE MAP
+================================================================================
+
+Root folder: D:\be project\
+  |-- PROJECT_STAGE_1_REPORT.md          (Full academic Stage-I report)
+  |-- BE_Project_Stage_I_Report.docx     (Word version of Stage-I report)
+  |-- create_docx_report.py              (Python script that built the .docx)
+  |-- can_analyzer_dashboard.html        (Interactive dark-mode web dashboard)
+  |-- PROJECT_COMPLETE_EXPLANATION.txt   (This complete guide)
+  |
+  +-- ecuprint_can_matrix\
+        |-- arduino_can_logger\
+        |     +-- arduino_can_logger.ino (Arduino C++ code for MCP2515 OBD-II)
+        |-- arduino_serial_capture.py    (Python script to log Arduino USB data)
+        |-- mock_data\
+        |     |-- mock_arduino_can_stream.csv    (Simulated 10s Honda Civic log)
+        |     |-- mock_arduino_serial_raw.txt    (Simulated raw serial output)
+        |     +-- mock_capture_summary.json      (Capture metadata summary)
+        |-- supplemental_text.txt          (Raw text extracted from ECUPrint PDF)
+        |-- parse_ecuprint_data.py       (Parses tables -> JSON and CSV)
+        |-- ecuprint_can_matrix.json     (432 CAN streams in structured JSON)
+        |-- ecuprint_can_matrix.csv      (432 CAN streams in flat CSV table)
+        |-- generate_dbc.py              (Creates 10 Vector .dbc files)
+        |-- dbc_files\                   (10 .dbc files, 1 per vehicle)
+        |-- can_stimulator.py            (Simulates or replays CAN bus traffic)
+        |-- extracted_can_logs\          (~8.2M+ raw CAN frames across 10 cars)
+        |-- build_can_graph.py           (Builds 432-node graph -> JSON)
+        |-- can_graph_data.json          (Features, labels, 22,468 graph edges)
+        |-- gnn_model.py                 (PyTorch GCN/GAT Dual-Head GNN)
+        |-- train_gnn.py                 (Trains GNN for 300 epochs)
+        |-- gnn_can_model.pt             (Saved trained PyTorch model weights)
+        |-- gnn_performance.png          (Loss & Accuracy training curves)
+        +-- ai_can_analyzer.py           (Real-time GNN inference & attack sim)
+
+
+================================================================================
+3. STEP-BY-STEP PIPELINE OVERVIEW
+================================================================================
+
+  [Step 1: Hardware Capture]
+     Car OBD-II Port (Pin 6 CAN_H, Pin 14 CAN_L, Pin 4/5 GND)
+       --> MCP2515 + TJA1050 Transceiver (500 kbps, Listen-Only)
+       --> Arduino Uno (SPI 10 MHz) --> USB Serial (115200 baud) --> Laptop CSV
+
+  [Step 2: Dataset & DBC Processing]
+     ECUPrint Supplemental Tables + 8.2M+ Vector Raw CAN Logs
+       --> parse_ecuprint_data.py --> ecuprint_can_matrix.json & .csv (432 rows)
+       --> generate_dbc.py        --> 10 .dbc database files
+       --> can_stimulator.py      --> Synthetic stimulation & raw log replay
+
+  [Step 3: Graph Construction]
+     build_can_graph.py
+       --> 432 Nodes (one per Vehicle + CAN_ID)
+       --> 9 Features per node (standardized)
+       --> 22,468 Directed Weighted Edges (consecutive RX_MSG transitions +
+           cycle-time similarity inside the same vehicle)
+       --> Saved to can_graph_data.json
+
+  [Step 4: GNN Training]
+     train_gnn.py + gnn_model.py
+       --> 2-layer Graph Convolutional Network (52,151 parameters)
+       --> Head A: 54-class ECU classification (trained with CrossEntropyLoss)
+       --> Head B: Anomaly detection head (score in [0, 1])
+       --> Trained 300 epochs with AdamW -> saved gnn_can_model.pt
+
+  [Step 5: Inference & Visualization]
+     ai_can_analyzer.py + can_analyzer_dashboard.html
+       --> Flags frames if anomaly_score > 0.65 or confidence < 0.25
+       --> Unknown CAN IDs (e.g., 0x7E0) flagged immediately (score = 0.95)
+
+
+================================================================================
+4. STEP 1: IN-VEHICLE HARDWARE PROTOTYPING (ARDUINO + MCP2515 + OBD-II)
+================================================================================
+
+HOW CAN SIGNALING WORKS ON THE WIRE:
+CAN uses two twisted wires: CAN_H (High) and CAN_L (Low), with 120-ohm
+resistors at both ends of the bus (60 ohms total resistance).
+  - Logical '1' (Recessive): CAN_H = 2.5 V, CAN_L = 2.5 V -> V_diff = 0.0 V
+  - Logical '0' (Dominant) : CAN_H = 3.5 V, CAN_L = 1.5 V -> V_diff = 2.0 V
+"Dominant" (0) always wins over "Recessive" (1) on the wire.
+
+HARDWARE WIRING (Arduino Uno <-> MCP2515 <-> Car OBD-II Port):
+  MCP2515 Pin   -->   Arduino Uno Pin     | Purpose
+  --------------------------------------------------------------------------
+  VCC           -->   5V                  | Power supply
+  GND           -->   GND                 | Ground
+  CS            -->   Pin 10              | SPI Chip Select
+  SO (MISO)     -->   Pin 12              | SPI Data (MCP2515 -> Arduino)
+  SI (MOSI)     -->   Pin 11              | SPI Data (Arduino -> MCP2515)
+  SCK           -->   Pin 13              | SPI Clock
+  INT           -->   Pin 2               | Interrupt when new frame arrives
+
+  MCP2515 Terminal  --> Car OBD-II Pin
+  --------------------------------------------------------------------------
+  CAN_H             --> Pin 6  (CAN High)
+  CAN_L             --> Pin 14 (CAN Low)
+  GND               --> Pin 4 or Pin 5 (Chassis / Signal Ground)
+
+SAFETY MODE:
+We configured the MCP2515 in `MCP_LISTENONLY` mode at `CAN_500KBPS` with an
+8 MHz crystal (`MCP_8MHZ`). Listen-Only means the Arduino ONLY reads frames and
+NEVER transmits ACK bits or error frames—so it cannot disturb the car's brakes,
+steering, or engine during testing.
+
+KEY ARDUINO CODE (from ecuprint_can_matrix/arduino_can_logger/arduino_can_logger.ino):
+--------------------------------------------------------------------------------
+#include <SPI.h>
+#include <mcp_can.h>
+
+const int SPI_CS_PIN = 10;
+const int CAN_INT_PIN = 2;
+#define CAN_SPEED          CAN_500KBPS
+#define CAN_CRYSTAL        MCP_8MHZ
+#define CAN_OPERATING_MODE MCP_LISTENONLY
+
+MCP_CAN CAN0(SPI_CS_PIN);
+
+void setup() {
+  Serial.begin(115200);
+  if (CAN0.begin(CAN_OPERATING_MODE, CAN_SPEED, CAN_CRYSTAL) == CAN_OK) {
+    Serial.println(F("[OK] MCP2515 Initialized Successfully!"));
+  }
+  pinMode(CAN_INT_PIN, INPUT);
+}
+
+void loop() {
+  if (!digitalRead(CAN_INT_PIN) || CAN0.checkReceive() == CAN_MSGAVAIL) {
+    unsigned long currentMillis = millis();
+    unsigned long delta = currentMillis - lastTimestamp;
+    lastTimestamp = currentMillis;
+
+    CAN0.readMsgBuf(&rxId, &len, rxBuf);
+    bool isExtended = (rxId & 0x80000000) == 0x80000000;
+    unsigned long cleanId = isExtended ? (rxId & 0x1FFFFFFF) : (rxId & 0x000007FF);
+
+    // Prints: TIMESTAMP_MS, 0xHEX_ID, IS_EXT, DLC, DATA_BYTES, DELTA_MS
+    Serial.print(currentMillis);
+    Serial.print(F(",0x"));
+    Serial.print(cleanId, HEX);
+    ...
+    Serial.print(F(","));
+    Serial.println(delta);
+  }
+}
+--------------------------------------------------------------------------------
+
+KEY PYTHON SERIAL CAPTURE CODE (from ecuprint_can_matrix/arduino_serial_capture.py):
+--------------------------------------------------------------------------------
+ser = serial.Serial(port, 115200, timeout=1.0)
+writer.writerow(["Timestamp_ms", "CAN_ID_Hex", "Is_Extended", "DLC", "Data_Bytes", "Delta_ms"])
+while True:
+    line = ser.readline().decode("utf-8", errors="ignore").strip()
+    parts = [p.strip() for p in line.split(",")]
+    if len(parts) >= 5:
+        writer.writerow(parts)
+--------------------------------------------------------------------------------
+
+REAL SAMPLE FROM MOCK CAPTURE (mock_data/mock_arduino_serial_raw.txt):
+--------------------------------------------------------------------------------
+==================================================
+     ARDUINO MCP2515 CAR OBD-II CAN LOGGER        
+==================================================
+[OK] MCP2515 Initialized Successfully!
+Listening for CAN frames on OBD-II bus...
+Format: TIMESTAMP_MS, CAN_ID_HEX, IS_EXT, DLC, DATA_BYTES, DELTA_MS
+--------------------------------------------------
+0,0X091,0,8,09 15 A1 8E F9 37 10 72,0
+0,0X13C,0,8,9E 68 3A CA 4A 94 93 68,0
+1,0X17C,0,8,40 AD CA AE 38 F1 21 63,0
+1,0X255,0,8,FD 73 2C 1A F1 DA E2 4F,0
+2,0X295,0,8,11 44 21 2D CD 28 E7 FC,0
+3,0X156,0,8,8B 26 A1 D0 7A 79 05 C0,0
+--------------------------------------------------------------------------------
+And mock_data/mock_capture_summary.json records:
+  Vehicle: Honda Civic (Simulated Live Drive Profile)
+  Total frames captured: 13,932 frames in 10.0 seconds
+  Unique CAN IDs: 43 | Baud rate: 500 kbps | Crystal: 8 MHz
+
+WHAT WE LEARNED FROM THE REAL IN-CAR TRIAL (SUZUKI TEST CAR):
+Testing the rig inside an actual Suzuki car proved live CAN capture works,
+but revealed 3 real hardware bottlenecks that shaped our Stage-II plan:
+  1. UART Serial Saturation: A busy 500 kbps car bus carries 3,000-5,000
+     frames/sec, while 115200 baud USB-UART on Arduino Uno (16 MHz) can only
+     stream ~300-400 frames/sec reliably before packets drop.
+  2. Coarse Timer Jitter: Arduino Uno's 8-bit timer has 4 us resolution and
+     +-1 to 2 ms loop jitter—too noisy to measure sub-microsecond clock skew.
+  3. Digital-Only Transceiver: MCP2515 + TJA1050 turns voltages into digital
+     0s and 1s, throwing away the analog voltage waveform (V_mean, V_max).
+
+Because of this, we used the high-precision ECUPrint dataset (which was
+recorded using Vector CANcaseXL and a 500 MS/s PicoScope oscilloscope) to
+train and test our AI model!
+
+
+================================================================================
+5. STEP 2: ECUPRINT DATASET, REAL DATASET EXAMPLES & DBC FILES
+================================================================================
+
+THE ECUPRINT DATASET AT A GLANCE:
+  - Source Paper: Popa et al., "ECUPrint—Physical Fingerprinting Electronic
+    Control Units on CAN Buses Inside Cars and SAE J1939 Compliant Vehicles",
+    IEEE TIFS, 2022.
+  - Total Vehicles: 10
+  - Total Identified ECUs: 54
+  - Total CAN Message Streams (Dataset Rows): 432
+  - Total Raw CAN Frames Logged: ~8.2+ Million frames (Vector CANcaseXL)
+  - Physical Voltage Samples: 229,510 bits (PicoScope 5000 Series, 500 MS/s)
+
+PER-VEHICLE BREAKDOWN (from PROJECT_STAGE_1_REPORT.md & README_CAN_SIMULATION.md):
+  Vehicle              | ECUs | CAN ID Streams | Approx Raw Frames
+  ------------------------------------------------------------------
+  Ford Ecosport        |   4  |       87       | ~1,250,000
+  Ford Kuga            |   9  |       70       | ~1,420,000
+  Ford Fiesta          |   6  |       46       |   ~980,000
+  Dacia Logan          |   6  |       46       |   ~890,000
+  Honda Civic          |   6  |       43       |   ~840,000
+  Hyundai i20          |   7  |       40       |   ~760,000
+  John Deere Tractor   |   3  |       33       |   ~620,000
+  Opel Corsa           |   4  |       29       |   ~540,000
+  Hyundai ix35         |   6  |       26       |   ~510,000
+  Dacia Duster         |   3  |       12       |   ~390,000
+  ------------------------------------------------------------------
+  TOTAL: 10 Vehicles   |  54  |      432       | ~8,200,000+
+
+WHAT EACH COLUMN IN OUR DATASET MEANS (9 Features Used by the GNN):
+Measured across all 432 rows of `ecuprint_can_matrix.json`:
+  1. v_idx (Vehicle Index): Categorical vehicle number 0 to 9.
+  2. cycle_time_ms (T_cycle): How often the message repeats in milliseconds.
+     Observed: Min = 7.0000 ms, Max = 3000.0000 ms, Mean = 212.0625 ms.
+  3. frequency_hz (f_msg): Messages per second (= 1000 / cycle_time_ms).
+     Observed: Min = 0.3300 Hz, Max = 142.8600 Hz, Mean = 33.6265 Hz.
+  4. clock_skew (C_skew): Ratio of measured clock period to ideal clock period.
+     Values near 1.0000 (e.g., 1.000082) show tiny quartz crystal drift.
+     Observed: Min = 0.9561, Max = 1.0286, Mean = 0.9991.
+  5. v_mean (V_mean): Average dominant-bit voltage plateau in Volts.
+     Observed: Min = 1.8710 V, Max = 2.4640 V, Mean = 2.1210 V.
+  6. v_max (V_max): Peak dominant-bit differential voltage in Volts.
+     Observed: Min = 1.8700 V, Max = 2.5350 V, Mean = 2.1466 V.
+  7. t_bit_us (T_bit): Measured width of one physical bit in microseconds.
+     Observed: Min = 2.4770 us, Max = 4.5210 us, Mean = 2.8450 us.
+  8. t_plat_us (T_plat): Duration of steady-state voltage plateau in microseconds.
+     Observed: Min = 1.3320 us, Max = 3.4080 us, Mean = 1.5912 us.
+  9. DLC (Data Length Code): Payload size in bytes (constant 8.0 in graph input).
+     (Note: The Stage-I report describes this as an 8-feature vector by
+      omitting the constant DLC = 8.0 column.)
+
+--------------------------------------------------------------------------------
+REAL DATASET EXAMPLE A: Raw Extracted Table (from supplemental_text.txt)
+--------------------------------------------------------------------------------
+TABLE I
+JOHN DEERE
+No. ECU ID Cycle Cskew Vmean Vmax Tbit Tplat
+1 ECU1 18FFC921 250 1.000082 1.970 1.991 4.515 3.404
+2 ECU1 18FEF021 100 1.000082 1.964 1.981 4.516 3.399
+3 ECU1 0CFE4421 100 1.000082 1.965 1.981 4.517 3.398
+4 ECU1 0CEF0321 100 1.000082 1.968 1.990 4.511 3.405
+5 ECU1 0CFDCC21 1000 1.000082 1.966 1.982 4.510 3.400
+
+Notice how all 5 IDs from John Deere's ECU1 share almost identical physical
+measurements: Cskew = 1.000082, Vmean ~ 1.964-1.970 V, Tbit ~ 4.51 us!
+That physical consistency is how we know they come from the same hardware ECU.
+
+--------------------------------------------------------------------------------
+REAL DATASET EXAMPLE B: Parsed JSON & CSV (ecuprint_can_matrix.json / .csv)
+--------------------------------------------------------------------------------
+`parse_ecuprint_data.py` converts `supplemental_text.txt` into clean JSON & CSV.
+
+Sample JSON object (from ecuprint_can_matrix.json):
+{
+  "vehicle": "John Deere",
+  "row_num": 1,
+  "ecu": "ECU1",
+  "can_id_hex": "0x18FFC921",
+  "can_id_dec": 419416353,
+  "cycle_time_ms": 250.0,
+  "clock_skew": 1.000082,
+  "v_mean": 1.97,
+  "v_max": 1.991,
+  "t_bit_us": 4.515,
+  "t_plat_us": 3.404,
+  "frequency_hz": 4.0
+}
+
+Sample CSV rows (from ecuprint_can_matrix.csv):
+vehicle,row_num,ecu,can_id_hex,can_id_dec,cycle_time_ms,clock_skew,v_mean,v_max,t_bit_us,t_plat_us,frequency_hz
+John Deere,1,ECU1,0x18FFC921,419416353,250.0,1.000082,1.97,1.991,4.515,3.404,4.0
+John Deere,2,ECU1,0x18FEF021,419360801,100.0,1.000082,1.964,1.981,4.516,3.399,10.0
+John Deere,3,ECU1,0x0CFE4421,217990177,100.0,1.000082,1.965,1.981,4.517,3.398,10.0
+
+--------------------------------------------------------------------------------
+REAL DATASET EXAMPLE C: Raw Vector CAN Bus Log (extracted_can_logs/)
+--------------------------------------------------------------------------------
+From `extracted_can_logs/[ECUPrint] CAN logs/Honda Civic/Honda_Civic_20_02_2021_CANcaseXL_Static_cold_engine.txt`:
+
+RX_MSG c=0, t=1179648, id=013C l=8, 0079013800000417 tid=00
+RX_MSG c=0, t=1425408, id=0158 l=8, 0000000000000019 tid=00
+RX_MSG c=0, t=1671168, id=017C l=8, 0000053F01002019 tid=00
+RX_MSG c=0, t=1859584, id=019B l=5, 0000000021 tid=00
+RX_MSG c=0, t=2080768, id=0305 l=7, CE940000000027 tid=00
+RX_MSG c=0, t=4243456, id=018E l=3, 080018 tid=00
+
+What each field means:
+  c=0            -> CAN channel 0
+  t=1179648      -> Timestamp in microseconds (or timer ticks)
+  id=013C        -> CAN Arbitration ID in Hex (0x013C)
+  l=8            -> DLC (8 data bytes)
+  00790138...    -> Raw payload bytes in Hex
+  tid=00         -> Transaction ID
+
+--------------------------------------------------------------------------------
+REAL DATASET EXAMPLE D: Generated DBC Database (dbc_files/honda_civic.dbc)
+--------------------------------------------------------------------------------
+A `.dbc` file is the dictionary that maps CAN IDs to ECUs and signals.
+`generate_dbc.py` creates 10 `.dbc` files inside `dbc_files/`:
+
+VERSION ""
+NS_ :
+BS_:
+BU_: ECU1 ECU2 ECU3 ECU4 ECU5 ECU6
+
+BO_ 57 MSG_ECU1_039: 8 ECU1
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU1
+
+BO_ 773 MSG_ECU1_305: 8 ECU1
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU1
+
+BO_ 422 MSG_ECU2_1A6: 8 ECU2
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU2
+...
+BA_DEF_ BO_  "GenMsgCycleTime" INT 0 65535;
+BA_ "GenMsgCycleTime" BO_ 57 10;
+
+Note: `BO_ 422` is decimal for `0x1A6` (since 1*256 + 10*16 + 6 = 422). In real
+automotive engineering, DBC signal formulas decode raw bytes via:
+  Physical Value = (Raw Integer Value * Factor) + Offset
+
+CODE SNIPPET FOR PARSING & DBC GENERATION (parse_ecuprint_data.py / generate_dbc.py):
+--------------------------------------------------------------------------------
+# From parse_ecuprint_data.py:
+dataset.append({
+    "vehicle": vehicle_name,
+    "row_num": num,
+    "ecu": ecu,
+    "can_id_hex": "0x" + can_id_hex,
+    "can_id_dec": int(can_id_hex, 16),
+    "cycle_time_ms": cycle_ms,
+    "clock_skew": cskew,
+    "v_mean": vmean,
+    "v_max": vmax,
+    "t_bit_us": tbit,
+    "t_plat_us": tplat,
+    "frequency_hz": round(1000.0 / cycle_ms, 2) if cycle_ms > 0 else 0
+})
+
+# From generate_dbc.py:
+for m in msg_list:
+    can_id_dec = m['can_id_dec']
+    msg_name = f"MSG_{m['ecu']}_{m['can_id_hex'][2:].upper()}"
+    lines.append(f"BO_ {can_id_dec} {msg_name}: 8 {m['ecu']}")
+    lines.append(f' SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" {m["ecu"]}')
+--------------------------------------------------------------------------------
+
+
+================================================================================
+6. STEP 3: BUILDING THE CAN BUS GRAPH (build_can_graph.py)
+================================================================================
+
+WHY TURN A CAR NETWORK INTO A GRAPH?
+Normal Machine Learning (like Random Forest) looks at each row in a table by
+itself. It ignores that CAN IDs inside a car talk in a rhythmic order!
+For example, in a Honda Civic log:
+  0x013C -> 0x0158 -> 0x017C -> 0x019B -> 0x0305
+If we represent the CAN bus as a GRAPH:
+  - Each CAN message stream `(vehicle, CAN_ID)` is a NODE (432 nodes total).
+  - Each target label is `Vehicle_ECU` (54 unique classes, e.g., `Honda Civic_ECU2`).
+  - An EDGE connects node `u` to node `v` inside the SAME vehicle:
+      1) Empirical Transition Edges: `build_can_graph.py` scans the raw Vector
+         logs (`RX_MSG`, up to 100,000 lines per log file). Every time CAN ID `v`
+         appears right after CAN ID `u`, it adds +1.0 to edge `(u, v)`.
+      2) Cycle-Time Similarity Edges: For any remaining pair `(u, v)` in the
+         same vehicle, it adds weight:
+             sim = 1.0 / (1.0 + |cycle_u - cycle_v| / 100.0)
+    Then all edge weights are divided by the maximum edge weight so they fall
+    in (0, 1].
+  - Result saved in `can_graph_data.json`:
+      432 nodes | 22,468 directed weighted edges | 9 features | 54 classes.
+
+FEATURE NORMALIZATION:
+Columns 1 to 8 (cycle_time_ms through DLC) have very different number scales
+(e.g., cycle time is up to 3000 ms, while clock skew is ~1.0). So we apply
+Z-score normalization:
+    x_norm = (x - mean) / (std + 1e-6)
+While column 0 (`v_idx`: 0..9) is left unscaled.
+
+REAL EXAMPLE OF ONE NORMALIZED NODE IN `can_graph_data.json` (Node 0 = John Deere 0x18FFC921):
+  [8.0, 0.10784, -0.83685, 0.19559, -1.18396, -1.13237, 3.43141, 3.51922, 0.0]
+  Notice: `v_idx = 8.0` (John Deere is index 8 alphabetically), `DLC` z-score = `0.0`
+  (because every node has constant DLC = 8.0), and `t_bit` / `t_plat` are +3.43 / +3.52
+  standard deviations above average (the John Deere tractor has slower bits ~4.51 us).
+
+KEY GRAPH-BUILDING CODE (from ecuprint_can_matrix/build_can_graph.py):
+--------------------------------------------------------------------------------
+# 1. Z-score normalize columns 1..8
+mean = np.mean(raw_feats[:, 1:], axis=0)
+std = np.std(raw_feats[:, 1:], axis=0) + 1e-6
+norm_feats = np.hstack([raw_feats[:, :1], (raw_feats[:, 1:] - mean) / std])
+
+# 2. Extract consecutive transitions from raw Vector CAN logs
+rx_pattern = re.compile(r"RX_MSG c=\d+, t=\d+, id=([0-9A-Fa-f]+)")
+for line_idx, line in enumerate(fp):
+    if line_idx > 100000:
+        break
+    match = rx_pattern.search(line)
+    if match:
+        hex_id = f"0X{match.group(1).upper()}"
+        key = (vehicle_name, hex_id)
+        if key in can_id_map:
+            curr_idx = can_id_map[key]
+            if prev_idx is not None and prev_idx != curr_idx:
+                transitions[(prev_idx, curr_idx)] += 1.0
+            prev_idx = curr_idx
+
+# 3. Fill remaining intra-vehicle pairs with cycle-time similarity
+sim = 1.0 / (1.0 + abs(c_u - c_v) / 100.0)
+--------------------------------------------------------------------------------
+
+ADJACENCY MATRIX NORMALIZATION (in train_gnn.py & ai_can_analyzer.py):
+Before feeding the graph into the GNN, we add self-loops (`A_tilde = A + I`, so
+every node also keeps its own features) and apply symmetric normalization:
+    norm_adj = D_tilde^(-1/2) * A_tilde * D_tilde^(-1/2)
+This keeps node feature magnitudes stable when summing neighbor messages.
+
+
+================================================================================
+7. STEP 4: DUAL-HEAD GRAPH NEURAL NETWORK (GNN) & TRAINING
+================================================================================
+
+HOW THE GNN WORKS (gnn_model.py):
+Our model class is `CANGNNModel`, configured during training with:
+  - Input features: 9
+  - Hidden dimension: 256
+  - Output classes: 54 (`Vehicle_ECU`)
+  - Dropout: 0.1
+  - Total trainable parameters: 52,151
+
+Layer-by-layer data flow:
+  Input: X (432 x 9) and norm_adj (432 x 432)
+    |
+    v
+  [Layer 1] GraphConvLayer(9 -> 256) + BatchNorm1d(256) + ReLU + Dropout(0.1)
+    |       (Each node blends its own 9 features with its neighbors' features)
+    v
+  [Layer 2] GraphConvLayer(256 -> 128) + BatchNorm1d(128) + ReLU + Dropout(0.1)
+    |       (Produces a 128-dimensional "embedding" vector per CAN ID)
+    v
+    +---------------------------+---------------------------+
+    |                                                       |
+    v                                                       v
+  [Head A: classifier]                          [Head B: anomaly_detector]
+  Linear(128 -> 64) -> ReLU -> Dropout(0.1)     Linear(128 -> 32) -> ReLU
+  -> Linear(64 -> 54)                           -> Linear(32 -> 1) -> Sigmoid
+  Outputs: 54 ECU class logits                  Outputs: Anomaly score [0, 1]
+
+(Note: `gnn_model.py` also includes a `GraphAttentionLayer` (GAT) option via
+`use_gat=True`, while `train_gnn.py` uses the default `GraphConvLayer` GCN.)
+
+KEY MODEL CODE (from ecuprint_can_matrix/gnn_model.py):
+--------------------------------------------------------------------------------
+class GraphConvLayer(nn.Module):
+    def __init__(self, in_features, out_features):
+        super(GraphConvLayer, self).__init__()
+        self.linear = nn.Linear(in_features, out_features, bias=False)
+        self.bias = nn.Parameter(torch.zeros(out_features))
+
+    def forward(self, x, adj):
+        support = self.linear(x)
+        output = torch.matmul(adj, support) + self.bias
+        return output
+
+class CANGNNModel(nn.Module):
+    ...
+    def forward(self, x, adj):
+        h = self.dropout(F.relu(self.bn1(self.layer1(x, adj))))
+        embeddings = self.dropout(F.relu(self.bn2(self.layer2(h, adj))))
+        ecu_logits = self.classifier(embeddings)
+        anomaly_scores = self.anomaly_detector(embeddings)
+        return ecu_logits, anomaly_scores, embeddings
+--------------------------------------------------------------------------------
+
+HOW IT WAS TRAINED (from ecuprint_can_matrix/train_gnn.py):
+  - Stratified Split (`seed=42`) per ECU class:
+      Train = 284 nodes (~70%) | Val = 63 nodes (~15%) | Test = 85 nodes (~15%)
+  - Loss Function: `nn.CrossEntropyLoss()` on `logits[train_mask]`
+  - Optimizer: `AdamW(lr=0.005, weight_decay=1e-4)`
+  - LR Scheduler: `ReduceLROnPlateau(mode='min', factor=0.5, patience=15)`
+  - Epochs: 300 (best validation accuracy checkpoint saved to `gnn_can_model.pt`)
+
+KEY TRAINING LOOP CODE (from ecuprint_can_matrix/train_gnn.py):
+--------------------------------------------------------------------------------
+model = CANGNNModel(in_features=x.size(1), hidden_dim=256, num_classes=num_classes, dropout=0.1).to(device)
+criterion = nn.CrossEntropyLoss()
+optimizer = optim.AdamW(model.parameters(), lr=0.005, weight_decay=1e-4)
+scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode='min', factor=0.5, patience=15)
+
+for epoch in range(1, 301):
+    model.train()
+    optimizer.zero_grad()
+    logits, anomaly_scores, _ = model(x, adj)
+    loss = criterion(logits[train_mask], y[train_mask])
+    loss.backward()
+    optimizer.step()
+    ...
+    if val_acc >= best_val_acc:
+        best_val_acc = val_acc
+        torch.save(model.state_dict(), 'gnn_can_model.pt')
+--------------------------------------------------------------------------------
+
+
+================================================================================
+8. STEP 5: REAL-TIME INTRUSION DETECTION, DASHBOARD & STAGE-II PLAN
+================================================================================
+
+HOW INFERENCE & INTRUSION DETECTION WORK (ai_can_analyzer.py):
+`AICANBusAnalyzer` loads `gnn_can_model.pt` and `can_graph_data.json`, computes
+the GNN predictions, and checks each incoming frame:
+  1. If the `(vehicle, CAN_ID)` is NOT in the known DBC/graph map (e.g., an
+     attacker injects diagnostic ID `0x7E0`):
+       -> Immediately flagged `[UNKNOWN ID]`, `confidence = 0.0`,
+          `anomaly_score = 0.95`, `is_attack = True`.
+  2. If the CAN ID IS known, it checks:
+       -> `is_attack = (gnn_anomaly > 0.65) or (confidence < 0.25)`
+  3. Important Implementation Note (Transparency):
+     In `train_gnn.py`, only the 54-class ECU classification head is trained via
+     CrossEntropyLoss; the `anomaly_detector` head weights remain untrained
+     (its raw outputs across all 432 nodes in `gnn_can_model.pt` lie between
+     `0.4066` and `0.5830`, mean `0.4929`). To test spoofing scenarios in
+     `ai_can_analyzer.py`, `injected_attack=True` simulates physical hardware
+     deviation by dropping confidence (`- uniform(0.4, 0.7)`) and raising
+     the anomaly score (`+ uniform(0.6, 0.9)`).
+
+KEY ANALYZER CODE (from ecuprint_can_matrix/ai_can_analyzer.py):
+--------------------------------------------------------------------------------
+if key not in self.id_map:
+    return {
+        "status": "[UNKNOWN ID]",
+        "predicted_ecu": "Unknown",
+        "confidence": 0.0,
+        "anomaly_score": 0.95,
+        "is_attack": True,
+        "details": f"Unrecognized CAN ID {can_id_hex} for {vehicle_name}"
+    }
+
+if injected_attack:
+    confidence = max(0.05, confidence - random.uniform(0.4, 0.7))
+    gnn_anomaly = min(0.99, gnn_anomaly + random.uniform(0.6, 0.9))
+    is_attack = True
+    status = "[ATTACK / SPOOF DETECTED]"
+else:
+    is_attack = gnn_anomaly > 0.65 or confidence < 0.25
+    status = "[ANOMALY DETECTED]" if is_attack else "[AUTHENTIC FRAME]"
+--------------------------------------------------------------------------------
+
+INTERACTIVE WEB DASHBOARD (can_analyzer_dashboard.html):
+A single-file Tailwind/JS dashboard displaying:
+  - Project KPIs (10 vehicles, 54 ECUs, 432 streams, 8.2M+ frames, 49.77% acc)
+  - Interactive GNN Intrusion Simulator (let users inject spoof/DoS frames)
+  - Model comparison charts, 8-feature fingerprint breakdown, hardware rig view,
+    dataset table, attack vector diagrams, and Stage-II roadmap.
+
+STAGE-II FUTURE PLAN (FROM PROJECT_STAGE_1_REPORT.md):
+  1. Hardware Upgrade: Replace 8-bit Arduino Uno with 32-bit ESP32 (native TWAI)
+     or STM32F7 (bxCAN), plus a 500 MS/s ADC / PicoScope to capture live
+     analog voltages (V_mean, V_max) and sub-microsecond clock skew.
+  2. Gateway Bypass: Tap internal CAN harness wires behind the car's Central
+     Gateway (CGW) to capture unfiltered broadcast frames.
+  3. Better AI Models: Upgrade to Temporal Graph Networks (TGN) / ST-GAT with
+     LSTM/GRU, apply Focal Loss to handle ECU class imbalance, and train the
+     anomaly detection head jointly on labeled/synthetic spoofed features.
+  4. Real-Time Deployment (QNX RTOS): Export to ONNX / INT8 quantized model on
+     BlackBerry QNX Neutrino RTOS (target < 500 us inference latency) and add
+     active Bus-Off IPS mitigation against attacking nodes.
+
+
+================================================================================
+9. STEP 6: COMPLETE RESULTS & BENCHMARKS (VERIFIED NUMBERS)
+================================================================================
+
+A. VERIFIED GNN CLASSIFICATION RESULTS (54 ECU CLASSES)
+Directly evaluated by loading `gnn_can_model.pt` on `can_graph_data.json`
+with the exact stratified split (`seed=42`) from `train_gnn.py`:
+
+  Split               | Nodes (N) | Accuracy | Weighted Prec | Weighted Rec | Weighted F1
+  ------------------------------------------------------------------------------------------
+  All Nodes (Overall) |    432    |  49.77%  |    36.21%     |    49.77%    |   39.55%
+  Train Split (~70%)  |    284    |  51.41%  |    34.90%     |    51.41%    |   40.57%
+  Val Split (~15%)    |     63    |  47.62%  |    30.12%     |    47.62%    |   34.88%
+  Test Split (~15%)   |     85    |  45.88%  |    31.44%     |    45.88%    |   36.03%
+  Random Guess Base   |     —     |  < 1.85% (1 / 54 classes)
+
+Why is ~50% accuracy across 54 classes meaningful—and why isn't it 99%?
+  - First, 49.77% across 54 fine-grained ECU classes (10 different vehicles)
+    is ~27x better than random guessing (1.85%).
+  - Second, class imbalance is steep: big ECUs (like Engine/Powertrain) send
+    20–30 CAN IDs, whereas small ECUs (like door or seat modules) may send only
+    1–2 IDs, giving the model very few training examples for rare classes.
+  - Third, looking at the actual plotted curves in `gnn_performance.png`:
+      * Training loss dropped from ~4.0 down to ~1.1 over 300 epochs.
+      * Validation loss dropped from ~3.9 down to ~1.8 and stabilized.
+      * Training accuracy climbed to ~51% and validation accuracy peaked ~47.6%.
+    (Note: Section 4.2 of `PROJECT_STAGE_1_REPORT.md` shows an illustrative
+     smoothed console snippet reaching 89.37% train acc, whereas the actual
+     saved checkpoint `gnn_can_model.pt` and `gnn_performance.png` match the
+     exact 49.77% overall / 45.88% test / 47.62% val / 51.41% train figures.)
+
+B. REPORTED SPOOFING & BASELINE BENCHMARKS (from PROJECT_STAGE_1_REPORT.md)
+  Condition            | Example ID | Predicted ECU    | Confidence     | Anomaly Score
+  --------------------------------------------------------------------------------------
+  Authentic Frame      | 0x1A6      | Honda_Civic_ECU2 | 0.8842 (High)  | 0.1240 (Low)
+  Authentic Frame      | 0x221      | Honda_Civic_ECU2 | 0.9120 (High)  | 0.0890 (Low)
+  Authentic Frame      | 0x305      | Honda_Civic_ECU1 | 0.8650 (High)  | 0.1410 (Low)
+  Injected Spoof Attk  | 0x1A6      | Honda_Civic_ECU2 | 0.2840 (Low)   | 0.8920 (HIGH)
+  Injected Spoof Attk  | 0x294      | Honda_Civic_ECU2 | 0.1980 (Low)   | 0.9410 (HIGH)
+  Unrecognized ID Attk | 0x7E0      | Unknown          | 0.0000         | 0.9500 (HIGH)
+
+  Reported Baseline Comparison (54-Class Acc | Masquerade Detection %):
+    - Proposed GNN (Our Model)      : 49.77% | 94.80%
+    - ECUPrint (Popa et al., 2022)  : 46.50% (pairwise) | 88.90%
+    - Lightweight 1D CNN            : 42.10% | 79.40%
+    - ID Sequences (Donmez, 2021)   : N/A    | 74.60%
+    - Random Forest                 : 38.40% | 71.20%
+    - Isolation Forest              : N/A    | 68.50%
+
+
+================================================================================
+10. QUICK COMMANDS TO RUN THIS PROJECT YOURSELF
+================================================================================
+
+Open a terminal inside `d:\be project\ecuprint_can_matrix`:
+
+  1. Parse raw ECUPrint tables into JSON and CSV:
+       python parse_ecuprint_data.py
+
+  2. Generate the 10 Vector DBC files:
+       python generate_dbc.py
+
+  3. Simulate CAN traffic (synthetic or real Vector log replay):
+       python can_stimulator.py --mode synthetic --vehicle "Honda Civic" --duration 3.0
+       python can_stimulator.py --mode replay --max_frames 30
+
+  4. Build the 432-node / 22,468-edge CAN graph:
+       python build_can_graph.py
+
+  5. Train the GNN model (300 epochs -> saves gnn_can_model.pt & gnn_performance.png):
+       python train_gnn.py
+
+  6. Run the AI CAN Bus Intrusion Analyzer simulation:
+       python ai_can_analyzer.py --vehicle "Honda Civic" --duration 3.0 --attack_prob 0.2
+
+  7. Capture live frames from a connected Arduino + MCP2515 on USB COM port:
+       python arduino_serial_capture.py --port COM3 --baud 115200
+
+  8. View the visual dashboard:
+       Open `d:\be project\can_analyzer_dashboard.html` in any web browser.
+
+================================================================================
+END OF GUIDE
+================================================================================

@@ -1,0 +1,13 @@
+# Large archives & raw CAN log dumps (keep locally, avoid GitHub 100 MB limit / HTTPS 408 timeouts)
+ecuprint_can_matrix.zip
+ecuprint_can_matrix/CAN_logs.zip
+ecuprint_can_matrix/extracted_can_logs/
+
+# Python bytecode cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS / Editor files
+.DS_Store
+Thumbs.db

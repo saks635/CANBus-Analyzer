@@ -1,0 +1,184 @@
+VERSION ""
+
+NS_ :
+
+BS_:
+
+BU_: ECU1 ECU2 ECU3 ECU4 ECU5 ECU6
+
+
+BO_ 57 MSG_ECU1_039: 8 ECU1
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU1
+
+BO_ 773 MSG_ECU1_305: 8 ECU1
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU1
+
+BO_ 1025 MSG_ECU1_401: 8 ECU1
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU1
+
+BO_ 422 MSG_ECU2_1A6: 8 ECU2
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU2
+
+BO_ 542 MSG_ECU2_21E: 8 ECU2
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU2
+
+BO_ 545 MSG_ECU2_221: 8 ECU2
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU2
+
+BO_ 660 MSG_ECU2_294: 8 ECU2
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU2
+
+BO_ 661 MSG_ECU2_295: 8 ECU2
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU2
+
+BO_ 777 MSG_ECU2_309: 8 ECU2
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU2
+
+BO_ 882 MSG_ECU2_372: 8 ECU2
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU2
+
+BO_ 884 MSG_ECU2_374: 8 ECU2
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU2
+
+BO_ 887 MSG_ECU2_377: 8 ECU2
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU2
+
+BO_ 888 MSG_ECU2_378: 8 ECU2
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU2
+
+BO_ 902 MSG_ECU2_386: 8 ECU2
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU2
+
+BO_ 1029 MSG_ECU2_405: 8 ECU2
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU2
+
+BO_ 1064 MSG_ECU2_428: 8 ECU2
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU2
+
+BO_ 1069 MSG_ECU2_42D: 8 ECU2
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU2
+
+BO_ 1070 MSG_ECU2_42E: 8 ECU2
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU2
+
+BO_ 398 MSG_ECU3_18E: 8 ECU3
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU3
+
+BO_ 145 MSG_ECU4_091: 8 ECU4
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU4
+
+BO_ 411 MSG_ECU4_19B: 8 ECU4
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU4
+
+BO_ 420 MSG_ECU4_1A4: 8 ECU4
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU4
+
+BO_ 426 MSG_ECU4_1AA: 8 ECU4
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU4
+
+BO_ 432 MSG_ECU4_1B0: 8 ECU4
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU4
+
+BO_ 464 MSG_ECU4_1D0: 8 ECU4
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU4
+
+BO_ 490 MSG_ECU4_1EA: 8 ECU4
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU4
+
+BO_ 597 MSG_ECU4_255: 8 ECU4
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU4
+
+BO_ 985 MSG_ECU4_3D9: 8 ECU4
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU4
+
+BO_ 1030 MSG_ECU4_406: 8 ECU4
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU4
+
+BO_ 316 MSG_ECU5_13C: 8 ECU5
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU5
+
+BO_ 344 MSG_ECU5_158: 8 ECU5
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU5
+
+BO_ 380 MSG_ECU5_17C: 8 ECU5
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU5
+
+BO_ 476 MSG_ECU5_1DC: 8 ECU5
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU5
+
+BO_ 493 MSG_ECU5_1ED: 8 ECU5
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU5
+
+BO_ 800 MSG_ECU5_320: 8 ECU5
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU5
+
+BO_ 804 MSG_ECU5_324: 8 ECU5
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU5
+
+BO_ 808 MSG_ECU5_328: 8 ECU5
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU5
+
+BO_ 983 MSG_ECU5_3D7: 8 ECU5
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU5
+
+BO_ 1024 MSG_ECU5_400: 8 ECU5
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU5
+
+BO_ 1036 MSG_ECU5_40C: 8 ECU5
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU5
+
+BO_ 1108 MSG_ECU5_454: 8 ECU5
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU5
+
+BO_ 1125 MSG_ECU5_465: 8 ECU5
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU5
+
+BO_ 342 MSG_ECU6_156: 8 ECU6
+ SG_ Signal_Data : 0|64@1+ (1,0) [0|0] "" ECU6
+
+
+BA_DEF_ BO_  "GenMsgCycleTime" INT 0 65535;
+BA_DEF_DEF_  "GenMsgCycleTime" 0;
+BA_ "GenMsgCycleTime" BO_ 57 40;
+BA_ "GenMsgCycleTime" BO_ 773 100;
+BA_ "GenMsgCycleTime" BO_ 1025 300;
+BA_ "GenMsgCycleTime" BO_ 422 20;
+BA_ "GenMsgCycleTime" BO_ 542 40;
+BA_ "GenMsgCycleTime" BO_ 545 40;
+BA_ "GenMsgCycleTime" BO_ 660 40;
+BA_ "GenMsgCycleTime" BO_ 661 40;
+BA_ "GenMsgCycleTime" BO_ 777 100;
+BA_ "GenMsgCycleTime" BO_ 882 100;
+BA_ "GenMsgCycleTime" BO_ 884 100;
+BA_ "GenMsgCycleTime" BO_ 887 100;
+BA_ "GenMsgCycleTime" BO_ 888 100;
+BA_ "GenMsgCycleTime" BO_ 902 100;
+BA_ "GenMsgCycleTime" BO_ 1029 300;
+BA_ "GenMsgCycleTime" BO_ 1064 300;
+BA_ "GenMsgCycleTime" BO_ 1069 300;
+BA_ "GenMsgCycleTime" BO_ 1070 300;
+BA_ "GenMsgCycleTime" BO_ 398 10;
+BA_ "GenMsgCycleTime" BO_ 145 10;
+BA_ "GenMsgCycleTime" BO_ 411 10;
+BA_ "GenMsgCycleTime" BO_ 420 20;
+BA_ "GenMsgCycleTime" BO_ 426 20;
+BA_ "GenMsgCycleTime" BO_ 432 20;
+BA_ "GenMsgCycleTime" BO_ 464 20;
+BA_ "GenMsgCycleTime" BO_ 490 20;
+BA_ "GenMsgCycleTime" BO_ 597 40;
+BA_ "GenMsgCycleTime" BO_ 985 200;
+BA_ "GenMsgCycleTime" BO_ 1030 300;
+BA_ "GenMsgCycleTime" BO_ 316 10;
+BA_ "GenMsgCycleTime" BO_ 344 10;
+BA_ "GenMsgCycleTime" BO_ 380 10;
+BA_ "GenMsgCycleTime" BO_ 476 20;
+BA_ "GenMsgCycleTime" BO_ 493 20;
+BA_ "GenMsgCycleTime" BO_ 800 100;
+BA_ "GenMsgCycleTime" BO_ 804 100;
+BA_ "GenMsgCycleTime" BO_ 808 100;
+BA_ "GenMsgCycleTime" BO_ 983 200;
+BA_ "GenMsgCycleTime" BO_ 1024 300;
+BA_ "GenMsgCycleTime" BO_ 1036 300;
+BA_ "GenMsgCycleTime" BO_ 1108 300;
+BA_ "GenMsgCycleTime" BO_ 1125 300;
+BA_ "GenMsgCycleTime" BO_ 342 10;

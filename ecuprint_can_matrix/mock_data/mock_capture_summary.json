@@ -1,0 +1,10 @@
+{
+  "vehicle_model": "Honda Civic (Simulated Live Drive Profile)",
+  "total_frames_captured": 13932,
+  "duration_seconds": 10.0,
+  "unique_can_ids": 43,
+  "baud_rate_kbps": 500,
+  "mcp2515_crystal_mhz": 8,
+  "csv_file": "mock_data/mock_arduino_can_stream.csv",
+  "serial_raw_file": "mock_data/mock_arduino_serial_raw.txt"
+}
